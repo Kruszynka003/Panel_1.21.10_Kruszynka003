@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "playerpanel",
+  "version": "${version}",
+  "name": "Panel 1.21.10 Kruszynka003",
+  "description": "Panel graczy pod klawiszem K: nick, serca, tryb gry, zbroja i przedmioty w rękach.",
+  "authors": ["Kruszynka003"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["pl.playerpanel.PlayerPanelClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "1.21.10",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
