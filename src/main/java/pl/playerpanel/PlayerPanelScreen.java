@@ -19,7 +19,6 @@ import java.util.Locale;
 import java.util.UUID;
 
 public class PlayerPanelScreen extends Screen {
-    private static final int PANEL_W = 460;
     private static final int LIST_W = 160;
     private static final int ROW_H = 26;
     private static final int PAD = 12;
@@ -37,7 +36,7 @@ public class PlayerPanelScreen extends Screen {
     private UUID selected;
     private int scroll = 0;
 
-    private int panelX, panelY, panelH, listX, listY, listH, detailX, detailY;
+    private int panelW, detailW, panelX, panelY, panelH, listX, listY, listH, detailX, detailY;
 
     public PlayerPanelScreen() {
         super(Text.literal("Panel graczy"));
@@ -62,14 +61,16 @@ public class PlayerPanelScreen extends Screen {
     protected void init() {
         entries = fetch();
 
-        panelX = (width - PANEL_W) / 2;
-        panelY = 20;
-        panelH = height - 40;
+        panelW = Math.min(460, width - 16);
+        panelX = (width - panelW) / 2;
+        panelY = 10;
+        panelH = height - 20;
         listX = panelX + PAD;
         listY = panelY + 38;
         listH = panelH - 38 - PAD;
         detailX = panelX + PAD + LIST_W + PAD + 1 + PAD;
         detailY = panelY + 38;
+        detailW = panelX + panelW - PAD - detailX;
 
         int maxScroll = Math.max(0, entries.size() - visibleRows());
         scroll = Math.max(0, Math.min(scroll, maxScroll));
@@ -147,13 +148,13 @@ public class PlayerPanelScreen extends Screen {
         super.render(context, mouseX, mouseY, delta);
 
         // panel
-        rounded(context, panelX, panelY, panelX + PANEL_W, panelY + panelH, 10, COL_PANEL);
+        rounded(context, panelX, panelY, panelX + panelW, panelY + panelH, 10, COL_PANEL);
 
         // nagłówek
         context.fill(panelX + PAD, panelY + 12, panelX + PAD + 3, panelY + 26, COL_ACCENT);
         context.drawTextWithShadow(textRenderer, Text.literal("Panel graczy").formatted(Formatting.BOLD), panelX + PAD + 8, panelY + 15, COL_TEXT);
         Text count = Text.literal(entries.size() + " online");
-        context.drawTextWithShadow(textRenderer, count, panelX + PANEL_W - PAD - textRenderer.getWidth(count), panelY + 15, COL_DIM);
+        context.drawTextWithShadow(textRenderer, count, panelX + panelW - PAD - textRenderer.getWidth(count), panelY + 15, COL_DIM);
 
         // lista
         for (int i = 0; i < visibleRows(); i++) {
@@ -213,8 +214,8 @@ public class PlayerPanelScreen extends Screen {
         int y = detailY;
 
         // głowa + nick + tryb gry
-        PlayerSkinDrawer.draw(context, entry.getSkinTextures(), detailX, y, 32);
-        context.drawTextWithShadow(textRenderer, Text.literal(entry.getProfile().name()).formatted(Formatting.BOLD), detailX + 40, y + 4, COL_TEXT);
+        PlayerSkinDrawer.draw(context, entry.getSkinTextures(), detailX, y, 28);
+        context.drawTextWithShadow(textRenderer, Text.literal(entry.getProfile().name()).formatted(Formatting.BOLD), detailX + 35, y + 3, COL_TEXT);
 
         GameMode mode = entry.getGameMode();
         Text modeText;
@@ -229,12 +230,12 @@ public class PlayerPanelScreen extends Screen {
             };
             modeText = mode.getTranslatableName().copy().formatted(f);
         }
-        context.drawTextWithShadow(textRenderer, modeText, detailX + 40, y + 18, COL_TEXT);
-        y += 44;
+        context.drawTextWithShadow(textRenderer, modeText, detailX + 35, y + 16, COL_TEXT);
+        y += 36;
 
         PlayerEntity player = (client != null && client.world != null) ? client.world.getPlayerByUuid(selected) : null;
         if (player == null) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Gracz poza zasięgiem – brak danych o sercach i ekwipunku."), detailX, y, 0xFFFFB454);
+            context.drawTextWithShadow(textRenderer, Text.literal("Gracz poza zasięgiem – brak danych."), detailX, y, 0xFFFFB454);
             return ItemStack.EMPTY;
         }
 
@@ -242,36 +243,37 @@ public class PlayerPanelScreen extends Screen {
         float hp = player.getHealth();
         float max = Math.max(1f, player.getMaxHealth());
         float abs = player.getAbsorptionAmount();
-        int bw = 200;
+        int bw = detailW;
         Text hearts = Text.literal("\u2665 ").formatted(Formatting.RED)
                 .append(Text.literal(String.format(Locale.ROOT, "%.1f / %.1f", hp, max)).formatted(Formatting.WHITE));
         if (abs > 0) {
             hearts = hearts.copy().append(Text.literal(String.format(Locale.ROOT, "  +%.1f", abs)).formatted(Formatting.GOLD));
         }
         context.drawTextWithShadow(textRenderer, hearts, detailX, y, COL_TEXT);
-        y += 13;
-        rounded(context, detailX, y, detailX + bw, y + 6, 3, 0x33FFFFFF);
+        y += 11;
+        rounded(context, detailX, y, detailX + bw, y + 5, 2, 0x33FFFFFF);
         int fw = (int) (bw * Math.max(0f, Math.min(1f, hp / max)));
-        if (fw > 0) rounded(context, detailX, y, detailX + fw, y + 6, 3, 0xFFE5484D);
-        y += 18;
+        if (fw > 0) rounded(context, detailX, y, detailX + fw, y + 5, 2, 0xFFE5484D);
+        y += 14;
 
+        // przedmioty w dwóch kolumnach
+        int colW = detailW / 2;
+        int c1 = detailX;
+        int c2 = detailX + colW;
+        int rowH = 24;
         ItemStack hovered = ItemStack.EMPTY;
-        hovered = slotRow(context, mouseX, mouseY, y, "Główna ręka", player.getMainHandStack(), hovered);
-        y += 24;
-        hovered = slotRow(context, mouseX, mouseY, y, "Druga ręka", player.getOffHandStack(), hovered);
-        y += 30;
-        hovered = slotRow(context, mouseX, mouseY, y, "Hełm", player.getEquippedStack(EquipmentSlot.HEAD), hovered);
-        y += 24;
-        hovered = slotRow(context, mouseX, mouseY, y, "Kirys", player.getEquippedStack(EquipmentSlot.CHEST), hovered);
-        y += 24;
-        hovered = slotRow(context, mouseX, mouseY, y, "Spodnie", player.getEquippedStack(EquipmentSlot.LEGS), hovered);
-        y += 24;
-        hovered = slotRow(context, mouseX, mouseY, y, "Buty", player.getEquippedStack(EquipmentSlot.FEET), hovered);
+        hovered = slotRow(context, mouseX, mouseY, c1, y, colW - 6, "Główna ręka", player.getMainHandStack(), hovered);
+        hovered = slotRow(context, mouseX, mouseY, c2, y, colW - 6, "Druga ręka", player.getOffHandStack(), hovered);
+        y += rowH;
+        hovered = slotRow(context, mouseX, mouseY, c1, y, colW - 6, "Hełm", player.getEquippedStack(EquipmentSlot.HEAD), hovered);
+        hovered = slotRow(context, mouseX, mouseY, c2, y, colW - 6, "Kirys", player.getEquippedStack(EquipmentSlot.CHEST), hovered);
+        y += rowH;
+        hovered = slotRow(context, mouseX, mouseY, c1, y, colW - 6, "Spodnie", player.getEquippedStack(EquipmentSlot.LEGS), hovered);
+        hovered = slotRow(context, mouseX, mouseY, c2, y, colW - 6, "Buty", player.getEquippedStack(EquipmentSlot.FEET), hovered);
         return hovered;
     }
 
-    private ItemStack slotRow(DrawContext context, int mouseX, int mouseY, int y, String label, ItemStack stack, ItemStack currentHover) {
-        int x = detailX;
+    private ItemStack slotRow(DrawContext context, int mouseX, int mouseY, int x, int y, int w, String label, ItemStack stack, ItemStack currentHover) {
         rounded(context, x - 2, y - 2, x + 18, y + 18, 4, COL_SLOT);
 
         if (!stack.isEmpty()) {
@@ -279,9 +281,10 @@ public class PlayerPanelScreen extends Screen {
             context.drawStackOverlay(textRenderer, stack, x, y);
         }
 
-        context.drawTextWithShadow(textRenderer, Text.literal(label), x + 26, y, COL_DIM);
-        Text name = stack.isEmpty() ? Text.literal("—") : stack.getName();
-        context.drawTextWithShadow(textRenderer, name, x + 26, y + 9, stack.isEmpty() ? 0xFF5E6270 : COL_TEXT);
+        int tw = Math.max(10, w - 26);
+        context.drawTextWithShadow(textRenderer, Text.literal(label), x + 24, y, COL_DIM);
+        String name = stack.isEmpty() ? "—" : textRenderer.trimToWidth(stack.getName().getString(), tw);
+        context.drawTextWithShadow(textRenderer, Text.literal(name), x + 24, y + 9, stack.isEmpty() ? 0xFF5E6270 : COL_TEXT);
 
         if (!stack.isEmpty() && mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
             return stack;
